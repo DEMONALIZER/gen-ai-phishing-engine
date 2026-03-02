@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AntiPhish Engine</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+
+body{
+    font-family:'Courier New',monospace;
+    background:black;
+    color:#00ffee;
+}
+
+/* MATRIX */
+canvas{position:fixed;inset:0;z-index:0}
+
+.grid{
+    position:fixed;inset:0;
+    background:
+      linear-gradient(rgba(0,255,238,.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(0,255,238,.03) 1px,transparent 1px);
+    background-size:50px 50px;
+    z-index:1;
+}
+
+.container{
+    position:relative;
+    z-index:2;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.card{
+    width:480px;
+    padding:30px;
+    background:rgba(0,255,204,.08);
+    border-radius:20px;
+    backdrop-filter:blur(16px);
+    border:1px solid rgba(0,255,204,.4);
+    box-shadow:0 0 40px rgba(0,255,204,.4);
+    text-align:center;
+}
+
+input{
+    width:100%;
+    padding:14px;
+    background:black;
+    border:1px solid #00ffee;
+    color:#00ffee;
+    border-radius:12px;
+    margin-top:10px;
+}
+
+button{
+    width:100%;
+    margin-top:15px;
+    padding:15px;
+    border-radius:999px;
+    background:rgba(0,255,238,.2);
+    border:1px solid #00ffee;
+    color:#00ffee;
+    cursor:pointer;
+    box-shadow:0 0 25px rgba(0,255,238,.45);
+}
+
+/* SCROLLING HISTORY BAR */
+.history-scroll{
+    position:fixed;
+    bottom:15px;
+    width:100%;
+    overflow:hidden;
+    z-index:5;
+}
+
+.history-track{
+    display:flex;
+    gap:20px;
+    animation:scroll 25s linear infinite;
+}
+
+.history-box{
+    padding:10px 25px;
+    border-radius:20px;
+    backdrop-filter:blur(12px);
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(0,255,238,.4);
+    box-shadow:0 0 20px rgba(0,255,238,.3);
+    white-space:nowrap;
+    font-size:13px;
+}
+
+@keyframes scroll{
+    from{transform:translateX(100%)}
+    to{transform:translateX(-100%)}
+}
+
+/* FULL OVERLAY */
+.full-overlay{
+    position:fixed;
+    inset:0;
+    background:black;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    z-index:999;
+}
+
+/* SHIELD */
+.cyber-shield{
+    width:220px;height:220px;
+    border-radius:50%;
+    border:3px solid lime;
+    box-shadow:0 0 60px lime,inset 0 0 60px lime;
+    animation:rotate 6s linear infinite;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:80px;
+    color:lime;
+}
+
+/* SKULL */
+.skull{
+    font-size:120px;
+    color:red;
+    text-shadow:0 0 70px red;
+    animation:glitch 1s infinite;
+}
+
+.block-text{
+    margin-top:15px;
+    font-size:26px;
+    color:red;
+    letter-spacing:4px;
+}
+
+/* RESULT PANEL */
+.result-panel{
+    margin-top:30px;
+    width:700px;
+    padding:30px;
+    border-radius:20px;
+    backdrop-filter:blur(20px);
+    background:rgba(255,255,255,.05);
+    animation:fadeIn 0.8s ease;
+}
+
+.safe-theme{
+    border:1px solid lime;
+    box-shadow:0 0 40px lime;
+    color:lime;
+}
+
+.danger-theme{
+    border:1px solid red;
+    box-shadow:0 0 40px red;
+    color:red;
+}
+
+.score-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-top:20px;
+}
+
+.score-box{
+    padding:12px;
+    border-radius:12px;
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.1);
+    font-size:13px;
+}
+
+.typing{
+    margin-top:20px;
+    white-space:pre-wrap;
+    font-size:13px;
+}
+
+.close-btn{
+    margin-top:20px;
+    padding:10px 20px;
+    border-radius:10px;
+    border:1px solid white;
+    background:black;
+    color:white;
+    cursor:pointer;
+}
+
+@keyframes rotate{to{transform:rotate(360deg)}}
+@keyframes glitch{
+    0%{transform:translate(0)}
+    20%{transform:translate(-4px,2px)}
+    40%{transform:translate(4px,-2px)}
+    60%{transform:translate(-3px,1px)}
+    80%{transform:translate(3px,-1px)}
+    100%{transform:translate(0)}
+}
+@keyframes fadeIn{
+    from{opacity:0;transform:scale(.9)}
+    to{opacity:1;transform:scale(1)}
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="grid"></div>
+
+<div class="container">
+<div class="card">
+<h2>🛡 AntiPhish Engine</h2>
+<input id="urlInput" placeholder="Enter URL">
+<button onclick="scanURL()">SCAN TARGET</button>
+</div>
+</div>
+
+<div class="history-scroll">
+<div class="history-track" id="historyTrack"></div>
+</div>
+
+<script>
+
+/* MATRIX */
+const c=document.getElementById("matrix");
+const ctx=c.getContext("2d");
+c.width=innerWidth;
+c.height=innerHeight;
+const chars="01",size=14;
+const cols=c.width/size;
+const drops=Array.from({length:cols}).fill(1);
+setInterval(()=>{
+    ctx.fillStyle="rgba(0,0,0,.08)";
+    ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle="#00ffee";
+    ctx.font=size+"px monospace";
+    drops.forEach((y,i)=>{
+        ctx.fillText(chars[Math.random()*2|0],i*size,y*size);
+        drops[i]=y*size>c.height&&Math.random()>0.98?0:y+1;
+    });
+},33);
+
+/* TYPEWRITER */
+function typeWriter(text,element){
+    element.innerHTML="";
+    let words=text.split(" ");
+    let i=0;
+    let interval=setInterval(()=>{
+        if(i<words.length){
+            element.innerHTML+=words[i]+" ";
+            i++;
+        }else clearInterval(interval);
+    },50);
+}
+
+/* HISTORY */
+function saveHistory(url,score){
+    let history=JSON.parse(localStorage.getItem("scanHistory")||"[]");
+    history.unshift({url,score});
+    if(history.length>10)history.pop();
+    localStorage.setItem("scanHistory",JSON.stringify(history));
+    renderHistory();
+}
+
+function renderHistory(){
+    const track=document.getElementById("historyTrack");
+    track.innerHTML="";
+    let history=JSON.parse(localStorage.getItem("scanHistory")||"[]");
+    history.forEach(h=>{
+        const box=document.createElement("div");
+        box.className="history-box";
+        box.innerHTML=`${h.url} | ${h.score.toFixed(1)}%`;
+        track.appendChild(box);
+    });
+}
+renderHistory();
+
+/* CLOSE OVERLAY */
+function closeOverlay(){
+    const overlay=document.getElementById("overlay");
+    if(overlay){
+        overlay.remove();
+    }
+}
+
+/* SCAN */
+async function scanURL(){
+
+    const url=document.getElementById("urlInput").value.trim();
+    if(!url)return alert("Enter URL");
+
+    const res=await fetch("/scan",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({url})
+    });
+
+    const data=await res.json();
+    const risk=data["Final Risk Score"]*100;
+
+    saveHistory(url,risk);
+
+    let overlay=document.createElement("div");
+    overlay.className="full-overlay";
+    overlay.id="overlay";
+    document.body.appendChild(overlay);
+
+    const theme = risk < 45 ? "safe-theme" : "danger-theme";
+
+    overlay.innerHTML=`
+        ${risk < 45 ? `<div class="cyber-shield">🛡</div>` 
+                    : `<div class="skull">☠</div><div class="block-text">ACCESS BLOCKED</div>`}
+
+        <div class="result-panel ${theme}">
+            <h3>${risk < 45 ? "SAFE CONNECTION" : "THREAT DETECTED"}</h3>
+
+            <div class="score-grid">
+                <div class="score-box"><b>ML:</b> ${data["ML Probability"]}</div>
+                <div class="score-box"><b>DL:</b> ${data["Deep Learning Probability"]}</div>
+                <div class="score-box"><b>Age:</b> ${data["Domain Age (days)"]}</div>
+                <div class="score-box"><b>DNS:</b> ${data["DNS Status"]}</div>
+                <div class="score-box"><b>Risk:</b> ${risk.toFixed(2)}%</div>
+                <div class="score-box"><b>Level:</b> ${data["Threat Level"]}</div>
+                <div class="score-box"><b>Type:</b> ${data["Threat Type"]}</div>
+            </div>
+
+            <div class="typing" id="aiText"></div>
+            <button class="close-btn" onclick="closeOverlay()">Scan Another</button>
+        </div>
+    `;
+
+    typeWriter(data["AI Explanation"],document.getElementById("aiText"));
+
+    if(risk < 45){
+        setTimeout(()=>window.location.href=url,6000);
+    }
+}
+</script>
+
+</body>
+</html>
